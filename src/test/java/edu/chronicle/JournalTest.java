@@ -3,6 +3,7 @@ package edu.chronicle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,5 +51,50 @@ class JournalTest {
     @Test void ioErrorIsReportedToCaller() throws Exception {
         Journal journal = new Journal(directory.resolve("absent-parent").resolve("journal.txt"), clock);
         assertThrows(java.io.IOException.class, () -> journal.add("text"));
+    }
+
+    @Test
+    void listLimitReturnsLastEntries() throws IOException {
+        Path file = directory.resolve("journal.txt");
+        Journal journal = new Journal(file, Clock.systemUTC());
+        journal.add("Первая");
+        journal.add("Вторая");
+        journal.add("Третья");
+
+        List<String> result = journal.list(2);
+        assertEquals(2, result.size());
+        assertTrue(result.get(0).contains("Вторая"));
+        assertTrue(result.get(1).contains("Третья"));
+    }
+
+    @Test
+    void listLimitLargerThanSizeReturnsAll() throws IOException {
+        Path file = directory.resolve("journal.txt");
+        Journal journal = new Journal(file, Clock.systemUTC());
+        journal.add("Первая");
+        journal.add("Вторая");
+        journal.add("Третья");
+
+        List<String> result = journal.list(5);
+        assertEquals(3, result.size());
+        assertTrue(result.get(0).contains("Первая"));
+        assertTrue(result.get(2).contains("Третья"));
+    }
+
+    @Test
+    void listLimitOnEmptyJournalReturnsEmpty() throws IOException {
+        Path file = directory.resolve("missing.txt");
+        Journal journal = new Journal(file, Clock.systemUTC());
+
+        assertTrue(journal.list(3).isEmpty());
+    }
+
+    @Test
+    void listLimitRejectsNonPositive() throws IOException {
+        Path file = directory.resolve("journal.txt");
+        Journal journal = new Journal(file, Clock.systemUTC());
+
+        assertThrows(IllegalArgumentException.class, () -> journal.list(0));
+        assertThrows(IllegalArgumentException.class, () -> journal.list(-1));
     }
 }
